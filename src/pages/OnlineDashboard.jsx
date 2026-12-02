@@ -102,44 +102,48 @@ export default function OnlineDashboard() {
 
   async function handleProfilePhotoUpload(event) {
     const file = event.target.files?.[0];
-  
+
     if (!file || !client?.id) return;
-  
+
     if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) {
       alert("Please select a JPG, PNG or WebP image.");
       event.target.value = "";
       return;
     }
-  
+
     if (file.size > 5 * 1024 * 1024) {
       alert("Please select an image smaller than 5 MB.");
       event.target.value = "";
       return;
     }
-  
+
+    let uploadedFilePath = null;
+
     try {
       setUploadingProfilePhoto(true);
-  
+
       const extension = file.name.split(".").pop().toLowerCase();
-  
+
       const filePath =
         `online-clients/${client.id}/${Date.now()}.${extension}`;
-  
+
       const { error: uploadError } = await supabase.storage
         .from("profile-photos")
         .upload(filePath, file, {
           upsert: false,
           contentType: file.type,
         });
-  
+
       if (uploadError) throw uploadError;
-  
+
+      uploadedFilePath = filePath;
+
       const { data: publicUrlData } = supabase.storage
         .from("profile-photos")
         .getPublicUrl(filePath);
-  
+
       const photoUrl = publicUrlData.publicUrl;
-  
+
       const { error: updateError } = await supabase
         .from("online_clients")
         .update({
@@ -148,24 +152,28 @@ export default function OnlineDashboard() {
         })
         .eq("id", client.id)
         .eq("auth_user_id", client.auth_user_id);
-  
-      if (updateError) {
-        await supabase.storage
-          .from("profile-photos")
-          .remove([filePath]);
-  
-        throw updateError;
-      }
-  
+
+      if (updateError) throw updateError;
+
       setClient((previous) => ({
         ...previous,
         profile_photo: photoUrl,
       }));
-  
+
       alert("Profile picture updated successfully! ✅");
-  
     } catch (error) {
       console.error("Profile photo upload error:", error);
+
+      if (uploadedFilePath) {
+        const { error: cleanupError } = await supabase.storage
+          .from("profile-photos")
+          .remove([uploadedFilePath]);
+
+        if (cleanupError) {
+          console.error("Profile photo cleanup error:", cleanupError);
+        }
+      }
+
       alert(error.message || "Unable to update profile picture.");
     } finally {
       setUploadingProfilePhoto(false);
@@ -213,7 +221,6 @@ export default function OnlineDashboard() {
       const filePath =
         `${client.id}/${Date.now()}.${extension}`;
 
-      // 1. Upload screenshot first.
       const { error: uploadError } = await supabase.storage
         .from("payment-media")
         .upload(filePath, paymentFile, {
@@ -223,7 +230,6 @@ export default function OnlineDashboard() {
 
       if (uploadError) throw uploadError;
 
-      // 2. Create the payment request for this online client.
       const paymentData = {
         online_client_id: client.id,
         amount: Number(paymentAmount),
@@ -242,7 +248,6 @@ export default function OnlineDashboard() {
           .single();
 
       if (requestError) {
-        // Remove the uploaded image if saving the request fails.
         const { error: cleanupError } = await supabase.storage
           .from("payment-media")
           .remove([filePath]);
@@ -257,11 +262,13 @@ export default function OnlineDashboard() {
       setPaymentRequest(requestData);
       setPaymentFile(null);
       setPaymentAmount("");
+
       setMessage(
         "Payment submitted successfully! Waiting for owner approval."
       );
     } catch (err) {
       console.error("Online payment submission error:", err);
+
       setMessage(
         err.message || "Payment submission failed. Please try again."
       );
@@ -291,10 +298,11 @@ export default function OnlineDashboard() {
 
   if (!client) {
     return (
-      <div className="page">
+      <div className="page online-dashboard-page">
         <div className="alert alert-error">
           {error || "Online client profile could not be found."}
         </div>
+
         <button className="view-btn" onClick={handleLogout}>
           Sign Out
         </button>
@@ -304,19 +312,22 @@ export default function OnlineDashboard() {
 
   const today = new Date();
 
+  const todayStart = new Date(
+    today.getFullYear(),
+    today.getMonth(),
+    today.getDate()
+  );
+
   const expiry = client.expiry_date
     ? new Date(`${client.expiry_date}T00:00:00`)
     : null;
 
   const daysRemaining = expiry
-    ? Math.ceil((expiry - new Date(
-        today.getFullYear(),
-        today.getMonth(),
-        today.getDate()
-      )) / (1000 * 60 * 60 * 24))
+    ? Math.ceil((expiry - todayStart) / (1000 * 60 * 60 * 24))
     : null;
 
-  const isExpired = daysRemaining === null || daysRemaining < 0;
+  const isExpired =
+    daysRemaining === null || daysRemaining < 0;
 
   const renewalOptions = {
     monthly: 1,
@@ -327,17 +338,9 @@ export default function OnlineDashboard() {
 
   function getExpiryPreview() {
     const baseDate =
-      expiry && expiry > new Date(
-        today.getFullYear(),
-        today.getMonth(),
-        today.getDate()
-      )
+      expiry && expiry >= todayStart
         ? new Date(expiry)
-        : new Date(
-            today.getFullYear(),
-            today.getMonth(),
-            today.getDate()
-          );
+        : new Date(todayStart);
 
     baseDate.setMonth(
       baseDate.getMonth() + renewalOptions[renewalPeriod]
@@ -364,84 +367,119 @@ export default function OnlineDashboard() {
     rejected: "❌ Rejected",
   };
 
+  const initials =
+    client.full_name
+      ?.split(" ")
+      .map((name) => name[0])
+      .join("")
+      .slice(0, 2)
+      .toUpperCase() || "BE";
+
   return (
-    <div className="page">
-      <div className="assessment-card online-profile-header">
-  <div className="online-profile-photo">
+    <div className="page online-dashboard-page">
 
-    {client.profile_photo ? (
-      <img
-        src={client.profile_photo}
-        alt={client.full_name}
-        onError={(e) => {
-          e.currentTarget.style.display = "none";
-        }}
-      />
-    ) : (
-      <div className="online-profile-placeholder">
-        {client.full_name
-          ?.split(" ")
-          .map((name) => name[0])
-          .join("")
-          .slice(0, 2)
-          .toUpperCase()}
-      </div>
-    )}
+      {/* ONLINE MEMBER WELCOME HEADER */}
 
-  </div>
+      <section className="online-welcome">
 
-  <div className="online-profile-info">
-    <h3>{client.full_name}</h3>
-    <p>Online Coaching Member</p>
+        <div className="online-welcome-top">
 
-    <label
-      className="view-btn profile-upload-button"
-      style={{
-        cursor: uploadingProfilePhoto ? "not-allowed" : "pointer",
-        opacity: uploadingProfilePhoto ? 0.6 : 1,
-      }}
-    >
-      {uploadingProfilePhoto
-        ? "Uploading..."
-        : "📷 Change Profile Picture"}
+          <div className="online-avatar-wrap">
 
-      <input
-        type="file"
-        accept="image/jpeg,image/png,image/webp"
-        onChange={handleProfilePhotoUpload}
-        disabled={uploadingProfilePhoto}
-        style={{ display: "none" }}
-      />
-    </label>
-  </div>
-</div>
-      <div className="premium-hero">
-        <div>
-          <p className="hero-brand">BODY ENGINEERING</p>
-          <h1>
-            👋 Welcome,
-            <br />
-            {client.full_name}
-          </h1>
-          <p>Your transformation journey starts today.</p>
+            {client.profile_photo ? (
+              <img
+                src={client.profile_photo}
+                alt={client.full_name}
+                className="online-avatar"
+                onError={(e) => {
+                  e.currentTarget.style.display = "none";
+                }}
+              />
+            ) : (
+              <div className="online-avatar-placeholder">
+                {initials}
+              </div>
+            )}
+
+            <label
+              className="online-avatar-edit"
+              title="Change profile picture"
+              style={{
+                opacity: uploadingProfilePhoto ? 0.5 : 1,
+                pointerEvents: uploadingProfilePhoto ? "none" : "auto",
+              }}
+            >
+              {uploadingProfilePhoto ? "..." : "📷"}
+
+              <input
+                type="file"
+                accept="image/jpeg,image/png,image/webp"
+                onChange={handleProfilePhotoUpload}
+                disabled={uploadingProfilePhoto}
+                hidden
+              />
+            </label>
+
+          </div>
+
+          <div className="online-welcome-info">
+
+            <span className="online-welcome-label">
+              BODY ENGINEERING · ONLINE COACHING
+            </span>
+
+            <h1>
+              Welcome back,
+              <br />
+              <span>{client.full_name}</span>
+            </h1>
+
+            <p>Your transformation journey continues here.</p>
+
+            <div className="online-welcome-actions">
+
+              <span
+                className={`online-status ${
+                  isExpired ? "expired" : "active"
+                }`}
+              >
+                <span className="online-status-dot"></span>
+                {isExpired ? "Expired" : "Active Member"}
+              </span>
+
+              <button
+                className="online-logout"
+                onClick={handleLogout}
+              >
+                Sign Out ↗️
+              </button>
+
+            </div>
+          </div>
+
         </div>
 
-        <div className="hero-right">
-          <span className="status-pill">
-            {client.status || (isExpired ? "Expired" : "Active")}
-          </span>
-          <button className="logout-btn" onClick={handleLogout}>
-            Sign Out
-          </button>
+        <div className="online-welcome-footer">
+          <span>YOUR FITNESS. YOUR JOURNEY.</span>
+          <span>BODY ENGINEERING</span>
         </div>
-      </div>
 
-      {error && <div className="alert alert-error">{error}</div>}
+      </section>
+
+      {error && (
+        <div className="alert alert-error">
+          {error}
+        </div>
+      )}
+
+      {/* MEMBERSHIP */}
 
       <section className="assessment-card">
+
         <h2>📋 My Membership</h2>
 
         <div className="quick-grid">
+
           <div className="quick-card">
             <h3>Membership Plan</h3>
             <p>{client.membership_type || "Online Coaching"}</p>
@@ -470,15 +508,22 @@ export default function OnlineDashboard() {
                 : `🟢 ${daysRemaining} days remaining`}
             </p>
           </div>
+
         </div>
+
       </section>
+
+      {/* MEMBERSHIP RENEWAL */}
 
       <section
         className="assessment-card"
         style={{ marginTop: 24 }}
       >
+
         <h2>
-          {isExpired ? "🚨 Renew Your Membership" : "🔄 Membership Renewal"}
+          {isExpired
+            ? "🚨 Renew Your Membership"
+            : "🔄 Membership Renewal"}
         </h2>
 
         <p>
@@ -494,10 +539,10 @@ export default function OnlineDashboard() {
             marginTop: 20,
           }}
         >
+
           <div style={{ flex: "1 1 300px" }}>
-            <label
-              style={{ display: "block", marginBottom: 8 }}
-            >
+
+            <label style={{ display: "block", marginBottom: 8 }}>
               Renewal Period
             </label>
 
@@ -521,7 +566,8 @@ export default function OnlineDashboard() {
             </select>
 
             <p style={{ marginTop: 14 }}>
-              <strong>New expiry preview:</strong> {getExpiryPreview()}
+              <strong>New expiry preview:</strong>{" "}
+              {getExpiryPreview()}
             </p>
 
             <p>
@@ -592,11 +638,13 @@ export default function OnlineDashboard() {
                 {message}
               </p>
             )}
+
           </div>
 
           {qrImageUrl && (
             <div style={{ textAlign: "center", minWidth: 200 }}>
               <h3>Scan & Pay</h3>
+
               <img
                 src={qrImageUrl}
                 alt="UPI payment QR code"
@@ -610,29 +658,38 @@ export default function OnlineDashboard() {
               />
             </div>
           )}
+
         </div>
+
       </section>
+
+      {/* LATEST PAYMENT REQUEST */}
 
       {paymentRequest && (
         <section
           className="assessment-card"
           style={{ marginTop: 24 }}
         >
+
           <h2>💳 Latest Payment Request</h2>
+
           <p>
             <strong>Amount:</strong>{" "}
             ₹{Number(paymentRequest.amount || 0).toLocaleString("en-IN")}
           </p>
+
           <p>
             <strong>Renewal:</strong>{" "}
             {renewalLabel(paymentRequest.renewal_period)}
           </p>
+
           <p>
             <strong>Submitted:</strong>{" "}
             {new Date(paymentRequest.created_at).toLocaleDateString(
               "en-IN"
             )}
           </p>
+
           <p>
             <strong>Status:</strong>{" "}
             {statusLabel[paymentRequest.status] ||
@@ -645,218 +702,255 @@ export default function OnlineDashboard() {
               payment request.
             </p>
           )}
+
         </section>
       )}
 
-<section
-  className="coaching-section"
-  style={{ marginTop: 24 }}
->
-  <div className="coaching-section-header">
-    <div>
-      <p className="coaching-eyebrow">
-        PERSONALIZED COACHING
-      </p>
+      {/* PERSONALIZED COACHING */}
 
-      <h2 className="coaching-title">
-        🏆 My Coaching
-      </h2>
+      <section
+        className="coaching-section"
+        style={{ marginTop: 24 }}
+      >
 
-      <p className="coaching-subtitle">
-        Your personalized plans, check-ins and transformation journey.
-      </p>
-    </div>
-  </div>
+        <div className="coaching-section-header">
 
-  <div className="coaching-grid">
+          <div>
+            <p className="coaching-eyebrow">
+              PERSONALIZED COACHING
+            </p>
 
-    {/* DIET */}
-    <div className="coaching-card">
-      <div className="coaching-card-top">
-        <div className="coaching-icon diet-icon">
-          🥗
+            <h2 className="coaching-title">
+              🏆 My Coaching
+            </h2>
+
+            <p className="coaching-subtitle">
+              Your personalized plans, check-ins and transformation journey.
+            </p>
+          </div>
+
         </div>
 
-        <span className="coaching-badge">
-          ACTIVE PLAN
-        </span>
-      </div>
+        <div className="coaching-grid">
 
-      <div className="coaching-card-content">
-        <h3>Personalized Nutrition</h3>
+          {/* DIET */}
 
-        <p>
-          Your personalized diet plan is available from your coach.
-          Follow your nutrition plan and stay consistent with your goals.
-        </p>
+          <div className="coaching-card">
 
-        <button
-          type="button"
-          onClick={() => navigate("/online-dashboard/diet")}
-          className="coaching-card-button"
-        >
-          View My Diet Plan
-          <span>→</span>
-        </button>
-      </div>
-    </div>
+            <div className="coaching-card-top">
+              <div className="coaching-icon diet-icon">
+                🥗
+              </div>
 
+              <span className="coaching-badge">
+                ACTIVE PLAN
+              </span>
+            </div>
 
-    {/* WORKOUT */}
-    <div
-      className="coaching-card"
-      onClick={() => navigate("/online-dashboard/workout")}
-      role="button"
-      tabIndex={0}
-      onKeyDown={(e) => {
-        if (e.key === "Enter" || e.key === " ") {
-          navigate("/online-dashboard/workout");
-        }
-      }}
-    >
-      <div className="coaching-card-top">
-        <div className="coaching-icon workout-icon">
-          💪
+            <div className="coaching-card-content">
+
+              <h3>Personalized Nutrition</h3>
+
+              <p>
+                Your personalized diet plan is available from your coach.
+                Follow your nutrition plan and stay consistent with your goals.
+              </p>
+
+              <button
+                type="button"
+                onClick={() => navigate("/online-dashboard/diet")}
+                className="coaching-card-button"
+              >
+                View My Diet Plan
+                <span>→</span>
+              </button>
+
+            </div>
+
+          </div>
+
+          {/* WORKOUT */}
+
+          <div
+            className="coaching-card"
+            onClick={() => navigate("/online-dashboard/workout")}
+            role="button"
+            tabIndex={0}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" || e.key === " ") {
+                e.preventDefault();
+                navigate("/online-dashboard/workout");
+              }
+            }}
+          >
+
+            <div className="coaching-card-top">
+              <div className="coaching-icon workout-icon">
+                💪
+              </div>
+
+              <span className="coaching-badge">
+                TRAINING
+              </span>
+            </div>
+
+            <div className="coaching-card-content">
+
+              <h3>Workout Plan</h3>
+
+              <p>
+                Follow your personalized training programme designed
+                by your coach for your goals.
+              </p>
+
+              <div className="coaching-card-link">
+                View Workout Plan
+                <span>→</span>
+              </div>
+
+            </div>
+
+          </div>
+
+          {/* TRAINING PERFORMANCE */}
+
+          <div
+            className="coaching-card"
+            onClick={() =>
+              navigate("/online-dashboard/performance")
+            }
+            role="button"
+            tabIndex={0}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" || e.key === " ") {
+                e.preventDefault();
+                navigate("/online-dashboard/performance");
+              }
+            }}
+          >
+
+            <div className="coaching-card-top">
+              <div className="coaching-icon performance-icon">
+                📊
+              </div>
+
+              <span className="coaching-badge">
+                PERFORMANCE
+              </span>
+            </div>
+
+            <div className="coaching-card-content">
+
+              <h3>Training Performance</h3>
+
+              <p>
+                Track your training consistency, workout history,
+                strength progress and personal records.
+              </p>
+
+              <div className="coaching-card-link">
+                View Performance
+                <span>→</span>
+              </div>
+
+            </div>
+
+          </div>
+
+          {/* MONTHLY ASSESSMENT */}
+
+          <div
+            className="coaching-card"
+            onClick={() =>
+              navigate("/online-dashboard/assessment")
+            }
+            role="button"
+            tabIndex={0}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" || e.key === " ") {
+                e.preventDefault();
+                navigate("/online-dashboard/assessment");
+              }
+            }}
+          >
+
+            <div className="coaching-card-top">
+              <div className="coaching-icon">
+                📋
+              </div>
+
+              <span className="coaching-badge">
+                MONTHLY
+              </span>
+            </div>
+
+            <div className="coaching-card-content">
+
+              <h3>Monthly Assessment</h3>
+
+              <p>
+                Submit your latest weight, measurements,
+                progress photos and monthly update to your coach.
+              </p>
+
+              <div className="coaching-card-link">
+                Complete Assessment
+                <span>→</span>
+              </div>
+
+            </div>
+
+          </div>
+
+          {/* TRANSFORMATION */}
+
+          <div
+            className="coaching-card"
+            onClick={() =>
+              navigate("/online-transformation-timeline")
+            }
+            role="button"
+            tabIndex={0}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" || e.key === " ") {
+                e.preventDefault();
+                navigate("/online-transformation-timeline");
+              }
+            }}
+          >
+
+            <div className="coaching-card-top">
+              <div className="coaching-icon transformation-icon">
+                📈
+              </div>
+
+              <span className="coaching-badge">
+                PROGRESS
+              </span>
+            </div>
+
+            <div className="coaching-card-content">
+
+              <h3>Transformation</h3>
+
+              <p>
+                Track your progress, photos, measurements and results
+                throughout your transformation journey.
+              </p>
+
+              <div className="coaching-card-link">
+                View Transformation
+                <span>→</span>
+              </div>
+
+            </div>
+
+          </div>
+
         </div>
 
-        <span className="coaching-badge">
-          TRAINING
-        </span>
-      </div>
+      </section>
 
-      <div className="coaching-card-content">
-        <h3>Workout Plan</h3>
-
-        <p>
-          Follow your personalized training programme designed
-          by your coach for your goals.
-        </p>
-
-        <div className="coaching-card-link">
-          View Workout Plan
-          <span>→</span>
-        </div>
-      </div>
-    </div>
-
-
-  {/* TRAINING PERFORMANCE */}
-  <div
-      className="coaching-card"
-      onClick={() =>
-        navigate("/online-dashboard/performance")
-      }
-      role="button"
-      tabIndex={0}
-      onKeyDown={(e) => {
-        if (e.key === "Enter" || e.key === " ") {
-          navigate("/online-dashboard/performance");
-        }
-      }}
-    >
-      <div className="coaching-card-top">
-        <div className="coaching-icon performance-icon">
-          📊
-        </div>
-
-        <span className="coaching-badge">
-          PERFORMANCE
-        </span>
-      </div>
-
-      <div className="coaching-card-content">
-        <h3>Training Performance</h3>
-
-        <p>
-          Track your training consistency, workout history,
-          strength progress and personal records.
-        </p>
-
-        <div className="coaching-card-link">
-          View Performance
-          <span>→</span>
-        </div>
-      </div>
-    </div>
-
-    {/* MONTHLY ASSESSMENT */}
-<div
-  className="coaching-card"
-  onClick={() =>
-    navigate("/online-dashboard/assessment")
-  }
-  role="button"
-  tabIndex={0}
-  onKeyDown={(e) => {
-    if (e.key === "Enter" || e.key === " ") {
-      navigate("/online-dashboard/assessment");
-    }
-  }}
->
-  <div className="coaching-card-top">
-    <div className="coaching-icon">
-      📋
-    </div>
-
-    <span className="coaching-badge">
-      MONTHLY
-    </span>
-  </div>
-
-  <div className="coaching-card-content">
-    <h3>Monthly Assessment</h3>
-
-    <p>
-      Submit your latest weight, measurements,
-      progress photos and monthly update to your coach.
-    </p>
-
-    <div className="coaching-card-link">
-      Complete Assessment
-      <span>→</span>
-    </div>
-  </div>
-</div>
-
-
-{/* TRANSFORMATION */}
-<div
-  className="coaching-card"
-  onClick={() => navigate("/online-transformation-timeline")}
-  role="button"
-  tabIndex={0}
-  onKeyDown={(e) => {
-    if (e.key === "Enter" || e.key === " ") {
-      navigate("/online-transformation-timeline");
-    }
-  }}
->
-  <div className="coaching-card-top">
-    <div className="coaching-icon transformation-icon">
-      📈
-    </div>
-
-    <span className="coaching-badge">
-      PROGRESS
-    </span>
-  </div>
-
-  <div className="coaching-card-content">
-    <h3>Transformation</h3>
-
-    <p>
-      Track your progress, photos, measurements and results
-      throughout your transformation journey.
-    </p>
-
-    <div className="coaching-card-link">
-      View Transformation
-      <span>→</span>
-    </div>
-  </div>
-</div>
-    </div>
-</section>
     </div>
   );
 }

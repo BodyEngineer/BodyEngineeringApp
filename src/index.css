@@ -5046,3 +5046,250 @@ textarea{
     padding: 10px 12px;
   }
 }
+
+/* =========================================
+   ONLINE CLIENT — PREMIUM WELCOME HEADER
+========================================= */
+
+.online-dashboard-page {
+  max-width: 1100px;
+  padding: 24px;
+}
+
+.online-welcome {
+  position: relative;
+  overflow: hidden;
+  padding: 34px;
+  margin-bottom: 28px;
+  border-radius: 24px;
+  background:
+    radial-gradient(
+      circle at 90% 10%,
+      rgba(255, 255, 255, 0.13),
+      transparent 35%
+    ),
+    linear-gradient(125deg, #a30d0d, #ed382f 55%, #ff6338);
+  border: 1px solid rgba(255,255,255,.14);
+  box-shadow: 0 18px 45px rgba(255, 55, 45, .16);
+}
+
+.online-welcome::before {
+  content: "";
+  position: absolute;
+  width: 340px;
+  height: 340px;
+  right: -120px;
+  top: -180px;
+  border-radius: 50%;
+  background: rgba(255,255,255,.08);
+  pointer-events: none;
+}
+
+.online-welcome-top {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 28px;
+}
+
+.online-avatar-wrap {
+  position: relative;
+  flex-shrink: 0;
+  width: 116px;
+  height: 116px;
+  padding: 4px;
+  border-radius: 50%;
+  background: rgba(255,255,255,.8);
+  box-shadow: 0 8px 25px rgba(0,0,0,.25);
+}
+
+.online-avatar,
+.online-avatar-placeholder {
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  object-fit: cover;
+}
+
+.online-avatar-placeholder {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #181818;
+  color: white;
+  font-size: 32px;
+  font-weight: 800;
+}
+
+.online-avatar-edit {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: 36px;
+  height: 36px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  background: #111;
+  border: 2px solid white;
+  font-size: 16px;
+  cursor: pointer;
+}
+
+.online-welcome-info {
+  min-width: 0;
+  color: white;
+}
+
+.online-welcome-label {
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 2px;
+  color: rgba(255,255,255,.8);
+}
+
+.online-welcome-info h1 {
+  margin: 10px 0;
+  color: white;
+  font-size: clamp(26px, 4vw, 38px);
+  line-height: 1.2;
+  font-weight: 800;
+}
+
+.online-welcome-info h1 span {
+  color: white;
+}
+
+.online-welcome-info p {
+  color: rgba(255,255,255,.85);
+  font-size: 15px;
+}
+
+.online-welcome-actions {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+  margin-top: 20px;
+}
+
+.online-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 14px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 800;
+  background: rgba(0,0,0,.2);
+  color: white;
+}
+
+.online-status-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #4ade80;
+}
+
+.online-status.expired .online-status-dot {
+  background: #fca5a5;
+}
+
+.online-logout {
+  padding: 9px 15px;
+  border-radius: 10px;
+  border: 1px solid rgba(255,255,255,.4);
+  color: white;
+  background: rgba(255,255,255,.12);
+  font-weight: 700;
+  font-size: 13px;
+}
+
+.online-logout:hover {
+  background: white;
+  color: #d92f2f;
+}
+
+.online-welcome-footer {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 30px;
+  padding-top: 16px;
+  border-top: 1px solid rgba(255,255,255,.2);
+  color: rgba(255,255,255,.65);
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 1.5px;
+}
+
+@media (max-width: 600px) {
+  .online-dashboard-page {
+    padding: 14px;
+  }
+
+  .online-welcome {
+    padding: 23px 19px;
+    border-radius: 20px;
+  }
+
+  .online-welcome-top {
+    align-items: flex-start;
+    gap: 16px;
+  }
+
+  .online-avatar-wrap {
+    width: 76px;
+    height: 76px;
+  }
+
+  .online-avatar-placeholder {
+    font-size: 23px;
+  }
+
+  .online-avatar-edit {
+    width: 29px;
+    height: 29px;
+    font-size: 13px;
+  }
+
+  .online-welcome-label {
+    font-size: 9px;
+    letter-spacing: 1px;
+  }
+
+  .online-welcome-info h1 {
+    font-size: 24px;
+    margin: 8px 0;
+  }
+
+  .online-welcome-info p {
+    font-size: 12px;
+  }
+
+  .online-welcome-actions {
+    gap: 8px;
+    margin-top: 14px;
+  }
+
+  .online-welcome-footer {
+    margin-top: 22px;
+    font-size: 8px;
+    letter-spacing: 1px;
+  }
+}
+
+@media (max-width: 360px) {
+  .online-welcome-top {
+    flex-direction: column;
+  }
+
+  .online-welcome-info h1 {
+    font-size: 26px;
+  }
+}
