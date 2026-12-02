@@ -15,6 +15,18 @@ export default function OnlineClientProfile() {
   const [dietPlan, setDietPlan] = useState(null);
 const [dietLoading, setDietLoading] = useState(true);
 
+// SESSION TRACKER
+const [sessions, setSessions] = useState([]);
+const [sessionsLoading, setSessionsLoading] = useState(true);
+const [savingSession, setSavingSession] = useState(false);
+
+const [sessionDate, setSessionDate] = useState(
+  new Date().toLocaleDateString("en-CA")
+);
+
+const [sessionType, setSessionType] = useState("Weight Training");
+const [sessionRemarks, setSessionRemarks] = useState("");
+
   const [editForm, setEditForm] = useState({
     full_name: "",
     phone: "",
@@ -34,6 +46,7 @@ const [dietLoading, setDietLoading] = useState(true);
 
   useEffect(() => {
     loadDietPlan();
+    loadSessions();
   }, [id]);
 
   async function loadDietPlan() {
@@ -54,6 +67,94 @@ const [dietLoading, setDietLoading] = useState(true);
       setDietPlan(null);
     } finally {
       setDietLoading(false);
+    }
+  }
+
+  async function loadSessions() {
+    try {
+      setSessionsLoading(true);
+  
+      const { data, error } = await supabase
+        .from("online_client_sessions")
+        .select("*")
+        .eq("online_client_id", id)
+        .order("session_date", { ascending: false })
+        .order("created_at", { ascending: false });
+  
+      if (error) throw error;
+  
+      setSessions(data || []);
+    } catch (error) {
+      console.error("Session loading error:", error);
+      alert(error.message || "Unable to load sessions.");
+    } finally {
+      setSessionsLoading(false);
+    }
+  }
+
+  async function handleAddSession() {
+    if (!sessionDate || !sessionType) {
+      alert("Please select session date and type.");
+      return;
+    }
+  
+    try {
+      setSavingSession(true);
+  
+      const {
+        data: { user },
+        error: userError,
+      } = await supabase.auth.getUser();
+  
+      if (userError) throw userError;
+      if (!user) throw new Error("Please log in again.");
+  
+      const { error } = await supabase
+        .from("online_client_sessions")
+        .insert({
+          online_client_id: id,
+          session_date: sessionDate,
+          session_type: sessionType,
+          remarks: sessionRemarks.trim() || null,
+          created_by: user.id,
+        });
+  
+      if (error) throw error;
+  
+      setSessionRemarks("");
+      alert("Training session recorded successfully! ✅");
+  
+      await loadSessions();
+    } catch (error) {
+      console.error("Add session error:", error);
+      alert(error.message || "Unable to record session.");
+    } finally {
+      setSavingSession(false);
+    }
+  }
+  
+  async function handleDeleteSession(sessionId) {
+    const confirmed = window.confirm(
+      "Are you sure you want to delete this session?"
+    );
+  
+    if (!confirmed) return;
+  
+    try {
+      const { error } = await supabase
+        .from("online_client_sessions")
+        .delete()
+        .eq("id", sessionId)
+        .eq("online_client_id", id);
+  
+      if (error) throw error;
+  
+      await loadSessions();
+  
+      alert("Session deleted successfully.");
+    } catch (error) {
+      console.error("Delete session error:", error);
+      alert(error.message || "Unable to delete session.");
     }
   }
 
@@ -878,6 +979,227 @@ const dietStatStyle = {
         );
       })}
     </>
+  )}
+</div>
+
+{/* =========================
+    SESSION TRACKER
+========================= */}
+
+<div
+  className="assessment-card"
+  style={{
+    marginTop: "30px",
+    marginBottom: "25px",
+  }}
+>
+  <div
+    style={{
+      display: "flex",
+      justifyContent: "space-between",
+      alignItems: "center",
+      flexWrap: "wrap",
+      gap: "15px",
+      marginBottom: "22px",
+    }}
+  >
+    <div>
+      <h2 style={{ margin: 0 }}>🏋️ Session Tracker</h2>
+      <p style={{ opacity: 0.65, marginBottom: 0 }}>
+        Record and monitor completed training sessions
+      </p>
+    </div>
+
+    <div
+      style={{
+        background: "rgba(255,68,56,0.12)",
+        border: "1px solid rgba(255,68,56,0.35)",
+        borderRadius: "14px",
+        padding: "12px 20px",
+        textAlign: "center",
+      }}
+    >
+      <strong style={{ fontSize: "26px", color: "#ff4438" }}>
+        {sessions.length}
+      </strong>
+      <div style={{ fontSize: "12px", opacity: 0.7 }}>
+        TOTAL SESSIONS
+      </div>
+    </div>
+  </div>
+
+  {/* OWNER: RECORD SESSION */}
+
+  <div
+    style={{
+      padding: "22px",
+      borderRadius: "16px",
+      background: "rgba(255,255,255,0.035)",
+      border: "1px solid #333",
+      marginBottom: "28px",
+    }}
+  >
+    <h3 style={{ marginTop: 0 }}>
+      ➕ Record Completed Session
+    </h3>
+
+    <label style={{ display: "block", marginBottom: "8px" }}>
+      Session Date
+    </label>
+
+    <input
+      type="date"
+      value={sessionDate}
+      onChange={(e) => setSessionDate(e.target.value)}
+      style={{
+        width: "100%",
+        padding: "13px",
+        borderRadius: "10px",
+        marginBottom: "18px",
+        boxSizing: "border-box",
+      }}
+    />
+
+    <label style={{ display: "block", marginBottom: "8px" }}>
+      Session Type
+    </label>
+
+    <select
+      value={sessionType}
+      onChange={(e) => setSessionType(e.target.value)}
+      style={{
+        width: "100%",
+        padding: "13px",
+        borderRadius: "10px",
+        marginBottom: "18px",
+        boxSizing: "border-box",
+      }}
+    >
+      <option>Weight Training</option>
+      <option>Kickboxing</option>
+      <option>CrossFit</option>
+      <option>Cardio</option>
+      <option>HIIT</option>
+      <option>Yoga</option>
+      <option>Functional Training</option>
+      <option>Mobility</option>
+      <option>Other</option>
+    </select>
+
+    <label style={{ display: "block", marginBottom: "8px" }}>
+      Remarks (Optional)
+    </label>
+
+    <textarea
+      value={sessionRemarks}
+      onChange={(e) => setSessionRemarks(e.target.value)}
+      placeholder="Add training notes..."
+      rows={3}
+      style={{
+        width: "100%",
+        padding: "13px",
+        borderRadius: "10px",
+        boxSizing: "border-box",
+        marginBottom: "18px",
+      }}
+    />
+
+    <button
+      type="button"
+      className="btn btn-primary"
+      onClick={handleAddSession}
+      disabled={savingSession}
+    >
+      {savingSession ? "Saving..." : "✅ Mark Session Done"}
+    </button>
+  </div>
+
+  {/* SESSION HISTORY */}
+
+  <h3>📅 Session History</h3>
+
+  {sessionsLoading ? (
+    <p>Loading sessions...</p>
+  ) : sessions.length === 0 ? (
+    <div
+      style={{
+        padding: "25px",
+        borderRadius: "14px",
+        background: "#1b1b1b",
+        textAlign: "center",
+        border: "1px solid #333",
+      }}
+    >
+      <div style={{ fontSize: "35px" }}>🏋️</div>
+      <p>No training sessions recorded yet.</p>
+    </div>
+  ) : (
+    <div style={{ display: "grid", gap: "12px" }}>
+      {sessions.map((session) => (
+        <div
+          key={session.id}
+          style={{
+            padding: "18px",
+            borderRadius: "14px",
+            background: "#1b1b1b",
+            border: "1px solid #333",
+            display: "flex",
+            justifyContent: "space-between",
+            alignItems: "center",
+            gap: "15px",
+            flexWrap: "wrap",
+          }}
+        >
+          <div>
+            <div
+              style={{
+                color: "#ff4438",
+                fontWeight: "700",
+                marginBottom: "7px",
+              }}
+            >
+              🏋️ {session.session_type}
+            </div>
+
+            <div style={{ fontSize: "14px", opacity: 0.75 }}>
+              📅{" "}
+              {new Date(
+                `${session.session_date}T00:00:00`
+              ).toLocaleDateString("en-IN", {
+                day: "numeric",
+                month: "short",
+                year: "numeric",
+              })}
+            </div>
+
+            {session.remarks && (
+              <p
+                style={{
+                  marginBottom: 0,
+                  marginTop: "9px",
+                  whiteSpace: "pre-wrap",
+                  opacity: 0.75,
+                }}
+              >
+                📝 {session.remarks}
+              </p>
+            )}
+          </div>
+
+          <button
+            type="button"
+            className="btn btn-secondary"
+            onClick={() => handleDeleteSession(session.id)}
+            style={{
+              color: "#ff6259",
+              borderColor: "rgba(255,68,56,0.4)",
+            }}
+          >
+            🗑 Delete
+          </button>
+        </div>
+      ))}
+    </div>
   )}
 </div>
 
