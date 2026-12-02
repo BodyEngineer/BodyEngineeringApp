@@ -2011,6 +2011,144 @@ textarea{
         box-shadow: 0 10px 25px rgba(0,0,0,.35);
       }
 
+
+      /* =================================
+   ONLINE CLIENT PROFILE - RESPONSIVE
+================================= */
+
+.online-client-profile {
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+}
+
+.online-client-profile * {
+  box-sizing: border-box;
+}
+
+.online-profile-stats {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px;
+  margin-top: 20px;
+}
+
+.online-profile-stats > div {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.online-profile-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 24px;
+}
+
+.online-profile-actions a,
+.online-profile-actions button {
+  min-height: 44px;
+}
+
+.online-session-card {
+  width: 100%;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.online-session-form {
+  width: 100%;
+  min-width: 0;
+}
+
+.online-session-form input,
+.online-session-form select,
+.online-session-form textarea {
+  width: 100%;
+  max-width: 100%;
+  font-size: 16px;
+}
+
+.online-session-history-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 15px;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+
+.online-edit-modal {
+  width: 100%;
+  max-width: 520px;
+  max-height: 90vh;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+@media (max-width: 768px) {
+  .online-profile-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+  }
+
+  .online-profile-stats .assessment-card {
+    padding: 14px;
+  }
+
+  .online-profile-stats h2 {
+    font-size: 21px;
+    overflow-wrap: anywhere;
+  }
+
+  .online-profile-stats h4 {
+    font-size: 14px;
+  }
+
+  .online-profile-actions {
+    display: grid;
+    grid-template-columns: 1fr;
+  }
+
+  .online-profile-actions a,
+  .online-profile-actions button {
+    width: 100%;
+    text-align: center;
+    margin: 0;
+  }
+
+  .online-session-history-item {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .online-session-history-item button {
+    width: 100%;
+  }
+
+  .online-edit-modal {
+    padding: 20px !important;
+    max-height: 88vh;
+  }
+}
+
+@media (max-width: 420px) {
+  .online-profile-stats {
+    gap: 9px;
+  }
+
+  .online-profile-stats .assessment-card {
+    padding: 11px;
+  }
+
+  .online-profile-stats h2 {
+    font-size: 18px;
+  }
+
+  .online-session-card {
+    padding: 15px !important;
+  }
+}
       /* PREMIUM HERO */
 
 .premium-hero{
