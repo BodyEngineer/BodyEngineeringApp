@@ -5,6 +5,7 @@ import { supabase } from "../lib/supabase";
 export default function OnlineDashboard() {
   const navigate = useNavigate();
 
+  const [uploadingProfilePhoto, setUploadingProfilePhoto] = useState(false);
   const [client, setClient] = useState(null);
   const [settings, setSettings] = useState(null);
   const [paymentRequest, setPaymentRequest] = useState(null);
@@ -96,6 +97,79 @@ export default function OnlineDashboard() {
       setError(err.message || "Unable to load your dashboard.");
     } finally {
       setLoading(false);
+    }
+  }
+
+  async function handleProfilePhotoUpload(event) {
+    const file = event.target.files?.[0];
+  
+    if (!file || !client?.id) return;
+  
+    if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) {
+      alert("Please select a JPG, PNG or WebP image.");
+      event.target.value = "";
+      return;
+    }
+  
+    if (file.size > 5 * 1024 * 1024) {
+      alert("Please select an image smaller than 5 MB.");
+      event.target.value = "";
+      return;
+    }
+  
+    try {
+      setUploadingProfilePhoto(true);
+  
+      const extension = file.name.split(".").pop().toLowerCase();
+  
+      const filePath =
+        `online-clients/${client.id}/${Date.now()}.${extension}`;
+  
+      const { error: uploadError } = await supabase.storage
+        .from("profile-photos")
+        .upload(filePath, file, {
+          upsert: false,
+          contentType: file.type,
+        });
+  
+      if (uploadError) throw uploadError;
+  
+      const { data: publicUrlData } = supabase.storage
+        .from("profile-photos")
+        .getPublicUrl(filePath);
+  
+      const photoUrl = publicUrlData.publicUrl;
+  
+      const { error: updateError } = await supabase
+        .from("online_clients")
+        .update({
+          profile_photo: photoUrl,
+          updated_at: new Date().toISOString(),
+        })
+        .eq("id", client.id)
+        .eq("auth_user_id", client.auth_user_id);
+  
+      if (updateError) {
+        await supabase.storage
+          .from("profile-photos")
+          .remove([filePath]);
+  
+        throw updateError;
+      }
+  
+      setClient((previous) => ({
+        ...previous,
+        profile_photo: photoUrl,
+      }));
+  
+      alert("Profile picture updated successfully! ✅");
+  
+    } catch (error) {
+      console.error("Profile photo upload error:", error);
+      alert(error.message || "Unable to update profile picture.");
+    } finally {
+      setUploadingProfilePhoto(false);
+      event.target.value = "";
     }
   }
 
@@ -292,6 +366,55 @@ export default function OnlineDashboard() {
 
   return (
     <div className="page">
+      <div className="assessment-card online-profile-header">
+  <div className="online-profile-photo">
+
+    {client.profile_photo ? (
+      <img
+        src={client.profile_photo}
+        alt={client.full_name}
+        onError={(e) => {
+          e.currentTarget.style.display = "none";
+        }}
+      />
+    ) : (
+      <div className="online-profile-placeholder">
+        {client.full_name
+          ?.split(" ")
+          .map((name) => name[0])
+          .join("")
+          .slice(0, 2)
+          .toUpperCase()}
+      </div>
+    )}
+
+  </div>
+
+  <div className="online-profile-info">
+    <h3>{client.full_name}</h3>
+    <p>Online Coaching Member</p>
+
+    <label
+      className="view-btn profile-upload-button"
+      style={{
+        cursor: uploadingProfilePhoto ? "not-allowed" : "pointer",
+        opacity: uploadingProfilePhoto ? 0.6 : 1,
+      }}
+    >
+      {uploadingProfilePhoto
+        ? "Uploading..."
+        : "📷 Change Profile Picture"}
+
+      <input
+        type="file"
+        accept="image/jpeg,image/png,image/webp"
+        onChange={handleProfilePhotoUpload}
+        disabled={uploadingProfilePhoto}
+        style={{ display: "none" }}
+      />
+    </label>
+  </div>
+</div>
       <div className="premium-hero">
         <div>
           <p className="hero-brand">BODY ENGINEERING</p>
