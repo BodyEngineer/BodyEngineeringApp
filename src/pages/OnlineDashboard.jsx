@@ -6,9 +6,11 @@ export default function OnlineDashboard() {
   const navigate = useNavigate();
 
   const [uploadingProfilePhoto, setUploadingProfilePhoto] = useState(false);
+  const [profilePhotoError, setProfilePhotoError] = useState(false);
   const [client, setClient] = useState(null);
   const [settings, setSettings] = useState(null);
   const [paymentRequest, setPaymentRequest] = useState(null);
+  const [showRenewal, setShowRenewal] = useState(false);
 
   const [paymentFile, setPaymentFile] = useState(null);
   const [paymentAmount, setPaymentAmount] = useState("");
@@ -144,21 +146,29 @@ export default function OnlineDashboard() {
 
       const photoUrl = publicUrlData.publicUrl;
 
-      const { error: updateError } = await supabase
-        .from("online_clients")
-        .update({
-          profile_photo: photoUrl,
-          updated_at: new Date().toISOString(),
-        })
-        .eq("id", client.id)
-        .eq("auth_user_id", client.auth_user_id);
-
-      if (updateError) throw updateError;
-
-      setClient((previous) => ({
-        ...previous,
+      const { data: updatedClient, error: updateError } = await supabase
+      .from("online_clients")
+      .update({
         profile_photo: photoUrl,
-      }));
+        updated_at: new Date().toISOString(),
+      })
+      .eq("id", client.id)
+      .eq("auth_user_id", client.auth_user_id)
+      .select("id, profile_photo")
+      .single();
+    
+    if (updateError) throw updateError;
+    
+    if (!updatedClient?.profile_photo) {
+      throw new Error("Profile photo URL was not saved.");
+    }
+    
+    setClient((previous) => ({
+      ...previous,
+      profile_photo: updatedClient.profile_photo,
+    }));
+
+    setProfilePhotoError(false);
 
       alert("Profile picture updated successfully! ✅");
     } catch (error) {
@@ -386,20 +396,18 @@ export default function OnlineDashboard() {
 
           <div className="online-avatar-wrap">
 
-            {client.profile_photo ? (
-              <img
-                src={client.profile_photo}
-                alt={client.full_name}
-                className="online-avatar"
-                onError={(e) => {
-                  e.currentTarget.style.display = "none";
-                }}
-              />
-            ) : (
-              <div className="online-avatar-placeholder">
-                {initials}
-              </div>
-            )}
+          {client.profile_photo && !profilePhotoError ? (
+  <img
+    src={client.profile_photo}
+    alt={client.full_name}
+    className="online-avatar"
+    onError={() => setProfilePhotoError(true)}
+  />
+) : (
+  <div className="online-avatar-placeholder">
+    {initials}
+  </div>
+)}
 
             <label
               className="online-avatar-edit"
@@ -513,155 +521,182 @@ export default function OnlineDashboard() {
 
       </section>
 
-      {/* MEMBERSHIP RENEWAL */}
+     {/* MEMBERSHIP RENEWAL */}
 
-      <section
-        className="assessment-card"
-        style={{ marginTop: 24 }}
-      >
+<div style={{ marginTop: 24 }}>
 
-        <h2>
-          {isExpired
-            ? "🚨 Renew Your Membership"
-            : "🔄 Membership Renewal"}
-        </h2>
+<button
+  type="button"
+  className="view-btn"
+  onClick={() => setShowRenewal((previous) => !previous)}
+  style={{
+    width: "100%",
+    padding: "16px 20px",
+    fontSize: 16,
+    fontWeight: 700,
+    display: "flex",
+    justifyContent: "space-between",
+    alignItems: "center",
+  }}
+>
+  <span>
+    🔄 {showRenewal ? "Hide Membership Renewal" : "Renew Membership"}
+  </span>
 
-        <p>
-          Select your renewal period and submit your payment proof.
-          Your membership will update after the owner approves payment.
-        </p>
+  <span>{showRenewal ? "▲" : "▼"}</span>
+</button>
 
-        <div
+{showRenewal && (
+  <section
+    className="assessment-card"
+    style={{ marginTop: 16 }}
+  >
+
+    <h2>
+      {isExpired
+        ? "🚨 Renew Your Membership"
+        : "🔄 Membership Renewal"}
+    </h2>
+
+    <p>
+      Select your renewal period and submit your payment proof.
+      Your membership will update after the owner approves payment.
+    </p>
+
+    <div
+      style={{
+        display: "flex",
+        gap: 28,
+        flexWrap: "wrap",
+        marginTop: 20,
+      }}
+    >
+
+      <div style={{ flex: "1 1 300px" }}>
+
+        <label style={{ display: "block", marginBottom: 8 }}>
+          Renewal Period
+        </label>
+
+        <select
+          value={renewalPeriod}
+          onChange={(e) => setRenewalPeriod(e.target.value)}
+          disabled={
+            submitting || paymentRequest?.status === "pending"
+          }
           style={{
-            display: "flex",
-            gap: 28,
-            flexWrap: "wrap",
-            marginTop: 20,
+            width: "100%",
+            maxWidth: 360,
+            padding: 12,
+            borderRadius: 10,
           }}
         >
+          <option value="monthly">Monthly — 1 Month</option>
+          <option value="quarterly">Quarterly — 3 Months</option>
+          <option value="half-yearly">Half-Yearly — 6 Months</option>
+          <option value="yearly">Yearly — 12 Months</option>
+        </select>
 
-          <div style={{ flex: "1 1 300px" }}>
+        <p style={{ marginTop: 14 }}>
+          <strong>New expiry preview:</strong>{" "}
+          {getExpiryPreview()}
+        </p>
 
-            <label style={{ display: "block", marginBottom: 8 }}>
-              Renewal Period
-            </label>
+        <p>
+          <strong>UPI ID:</strong>{" "}
+          {settings?.upi_id || "Please contact the owner"}
+        </p>
 
-            <select
-              value={renewalPeriod}
-              onChange={(e) => setRenewalPeriod(e.target.value)}
-              disabled={
-                submitting || paymentRequest?.status === "pending"
-              }
-              style={{
-                width: "100%",
-                maxWidth: 360,
-                padding: 12,
-                borderRadius: 10,
-              }}
-            >
-              <option value="monthly">Monthly — 1 Month</option>
-              <option value="quarterly">Quarterly — 3 Months</option>
-              <option value="half-yearly">Half-Yearly — 6 Months</option>
-              <option value="yearly">Yearly — 12 Months</option>
-            </select>
+        <label
+          style={{ display: "block", margin: "20px 0 8px" }}
+        >
+          Payment Amount (₹)
+        </label>
 
-            <p style={{ marginTop: 14 }}>
-              <strong>New expiry preview:</strong>{" "}
-              {getExpiryPreview()}
-            </p>
+        <input
+          type="number"
+          min="1"
+          value={paymentAmount}
+          onChange={(e) => setPaymentAmount(e.target.value)}
+          placeholder="Enter amount paid"
+          disabled={
+            submitting || paymentRequest?.status === "pending"
+          }
+          style={{
+            width: "100%",
+            maxWidth: 360,
+            padding: 12,
+            borderRadius: 10,
+          }}
+        />
 
-            <p>
-              <strong>UPI ID:</strong>{" "}
-              {settings?.upi_id || "Please contact the owner"}
-            </p>
+        <label
+          style={{ display: "block", margin: "20px 0 8px" }}
+        >
+          Payment Screenshot
+        </label>
 
-            <label
-              style={{ display: "block", margin: "20px 0 8px" }}
-            >
-              Payment Amount (₹)
-            </label>
+        <input
+          type="file"
+          accept="image/jpeg,image/png,image/webp"
+          onChange={(e) =>
+            setPaymentFile(e.target.files?.[0] || null)
+          }
+          disabled={
+            submitting || paymentRequest?.status === "pending"
+          }
+        />
 
-            <input
-              type="number"
-              min="1"
-              value={paymentAmount}
-              onChange={(e) => setPaymentAmount(e.target.value)}
-              placeholder="Enter amount paid"
-              disabled={
-                submitting || paymentRequest?.status === "pending"
-              }
-              style={{
-                width: "100%",
-                maxWidth: 360,
-                padding: 12,
-                borderRadius: 10,
-              }}
-            />
+        {paymentFile && (
+          <p style={{ marginTop: 8 }}>
+            Selected: {paymentFile.name}
+          </p>
+        )}
 
-            <label
-              style={{ display: "block", margin: "20px 0 8px" }}
-            >
-              Payment Screenshot
-            </label>
+        <button
+          type="button"
+          className="view-btn"
+          onClick={handlePaymentSubmit}
+          disabled={
+            submitting || paymentRequest?.status === "pending"
+          }
+          style={{ marginTop: 18 }}
+        >
+          {submitting ? "Uploading..." : "💳 Submit Payment"}
+        </button>
 
-            <input
-              type="file"
-              accept="image/jpeg,image/png,image/webp"
-              onChange={(e) =>
-                setPaymentFile(e.target.files?.[0] || null)
-              }
-              disabled={
-                submitting || paymentRequest?.status === "pending"
-              }
-            />
+        {message && (
+          <p style={{ marginTop: 14, fontWeight: 600 }}>
+            {message}
+          </p>
+        )}
 
-            {paymentFile && (
-              <p style={{ marginTop: 8 }}>
-                Selected: {paymentFile.name}
-              </p>
-            )}
+      </div>
 
-            <button
-              type="button"
-              className="view-btn"
-              onClick={handlePaymentSubmit}
-              disabled={
-                submitting || paymentRequest?.status === "pending"
-              }
-              style={{ marginTop: 18 }}
-            >
-              {submitting ? "Uploading..." : "💳 Submit Payment"}
-            </button>
+      {qrImageUrl && (
+        <div style={{ textAlign: "center", minWidth: 200 }}>
+          <h3>Scan & Pay</h3>
 
-            {message && (
-              <p style={{ marginTop: 14, fontWeight: 600 }}>
-                {message}
-              </p>
-            )}
-
-          </div>
-
-          {qrImageUrl && (
-            <div style={{ textAlign: "center", minWidth: 200 }}>
-              <h3>Scan & Pay</h3>
-
-              <img
-                src={qrImageUrl}
-                alt="UPI payment QR code"
-                style={{
-                  width: 190,
-                  maxWidth: "100%",
-                  background: "#fff",
-                  padding: 10,
-                  borderRadius: 12,
-                }}
-              />
-            </div>
-          )}
-
+          <img
+            src={qrImageUrl}
+            alt="UPI payment QR code"
+            style={{
+              width: 190,
+              maxWidth: "100%",
+              background: "#fff",
+              padding: 10,
+              borderRadius: 12,
+            }}
+          />
         </div>
+      )}
 
-      </section>
+    </div>
+
+  </section>
+)}
+
+</div>
 
       {/* LATEST PAYMENT REQUEST */}
 
