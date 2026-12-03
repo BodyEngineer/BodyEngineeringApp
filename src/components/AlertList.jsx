@@ -143,10 +143,7 @@ For renewal assistance, simply reply to this message.
 Team Body Engineering 💪
 📞 ${settings.whatsapp_number}`
                     : `Hi ${alert.full_name},
-
-{alert.alertType === "online"
-  ? "🌍 Body Engineering Online Coaching Reminder"
-  : "🏋️ Body Engineering Membership Reminder"}
+   "🏋️ Body Engineering Membership Reminder"
 
 Membership Plan: ${alert.membership_type}
 Expiry Date: ${formatDate(alert.membership_end)}
