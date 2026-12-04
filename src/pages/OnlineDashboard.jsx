@@ -11,6 +11,8 @@ export default function OnlineDashboard() {
   const [settings, setSettings] = useState(null);
   const [paymentRequest, setPaymentRequest] = useState(null);
   const [showRenewal, setShowRenewal] = useState(false);
+  const [sessions, setSessions] = useState([]);
+const [sessionsLoading, setSessionsLoading] = useState(false);
 
   const [paymentFile, setPaymentFile] = useState(null);
   const [paymentAmount, setPaymentAmount] = useState("");
@@ -25,6 +27,28 @@ export default function OnlineDashboard() {
   useEffect(() => {
     loadDashboard();
   }, []);
+
+  async function loadSessionHistory(clientId) {
+    try {
+      setSessionsLoading(true);
+  
+      const { data, error } = await supabase
+        .from("online_client_sessions")
+        .select("id, session_date, session_type, remarks, created_at")
+        .eq("online_client_id", clientId)
+        .order("session_date", { ascending: false })
+        .order("created_at", { ascending: false });
+  
+      if (error) throw error;
+  
+      setSessions(data || []);
+    } catch (err) {
+      console.error("Client session history error:", err);
+      setSessions([]);
+    } finally {
+      setSessionsLoading(false);
+    }
+  }
 
   async function loadDashboard() {
     setLoading(true);
@@ -53,6 +77,12 @@ export default function OnlineDashboard() {
       if (clientError) throw clientError;
 
       setClient(clientData);
+
+      if (clientData.service_type === "video_coaching") {
+        await loadSessionHistory(clientData.id);
+      } else {
+        setSessions([]);
+      }
 
       const { data: settingsData, error: settingsError } =
         await supabase
@@ -376,6 +406,18 @@ export default function OnlineDashboard() {
     approved: "✅ Approved",
     rejected: "❌ Rejected",
   };
+
+// CLIENT SERVICE ACCESS
+const isPersonalCoaching =
+  client.service_type === "video_coaching";
+
+const showWorkoutPlan =
+  !isPersonalCoaching &&
+  client.enable_workout_plan === true;
+
+const showPerformance =
+  !isPersonalCoaching &&
+  client.enable_performance === true;
 
   const initials =
     client.full_name
@@ -768,6 +810,117 @@ export default function OnlineDashboard() {
 
         <div className="coaching-grid">
 
+          {/* SESSION HISTORY — PERSONAL COACHING ONLY */}
+
+{isPersonalCoaching && (
+  <div className="coaching-card">
+    <div className="coaching-card-top">
+      <div className="coaching-icon">
+        🏋️
+      </div>
+
+      <span className="coaching-badge">
+        SESSION HISTORY
+      </span>
+    </div>
+
+    <div className="coaching-card-content">
+      <h3>My Training Sessions</h3>
+
+      <p>
+        View your completed personal coaching sessions,
+        training dates and notes from your coach.
+      </p>
+
+      <div
+        style={{
+          marginTop: "12px",
+          padding: "14px",
+          borderRadius: "12px",
+          background: "rgba(255,255,255,0.04)",
+          border: "1px solid rgba(255,255,255,0.08)",
+        }}
+      >
+        {sessionsLoading ? (
+          <p>Loading session history...</p>
+        ) : (
+          <>
+            <strong
+              style={{
+                display: "block",
+                fontSize: "25px",
+                color: "#ff4438",
+              }}
+            >
+              {sessions.length}
+            </strong>
+            <small>RECORDED SESSIONS</small>
+          </>
+        )}
+      </div>
+
+      <div
+        style={{
+          marginTop: "15px",
+          display: "grid",
+          gap: "12px",
+        }}
+      >
+        {sessionsLoading ? (
+          <p>Loading...</p>
+        ) : sessions.length === 0 ? (
+          <p style={{ opacity: 0.7 }}>
+            No sessions have been recorded yet.
+          </p>
+        ) : (
+          sessions.map((session) => (
+            <div
+              key={session.id}
+              style={{
+                padding: "14px",
+                borderRadius: "12px",
+                background: "#1b1b1b",
+                border: "1px solid #333",
+              }}
+            >
+              <strong style={{ color: "#ff4438" }}>
+                🏋️ {session.session_type || "Training Session"}
+              </strong>
+
+              <p style={{ margin: "8px 0", fontSize: "14px" }}>
+                📅{" "}
+                {session.session_date
+                  ? new Date(
+                      `${session.session_date}T00:00:00`
+                    ).toLocaleDateString("en-IN", {
+                      day: "numeric",
+                      month: "short",
+                      year: "numeric",
+                    })
+                  : "Date not available"}
+              </p>
+
+              {session.remarks && (
+                <p
+                  style={{
+                    margin: 0,
+                    fontSize: "14px",
+                    opacity: 0.75,
+                    whiteSpace: "pre-wrap",
+                    lineHeight: 1.5,
+                  }}
+                >
+                  📝 {session.remarks}
+                </p>
+              )}
+            </div>
+          ))
+        )}
+      </div>
+    </div>
+  </div>
+)}
+
           {/* DIET */}
 
           <div className="coaching-card">
@@ -806,7 +959,9 @@ export default function OnlineDashboard() {
 
           {/* WORKOUT */}
 
-          <div
+          {showWorkoutPlan && (
+  <>
+    {<div
             className="coaching-card"
             onClick={() => navigate("/online-dashboard/workout")}
             role="button"
@@ -845,11 +1000,15 @@ export default function OnlineDashboard() {
 
             </div>
 
-          </div>
+          </div>}
+  </>
+)}
 
           {/* TRAINING PERFORMANCE */}
 
-          <div
+          {showPerformance && (
+  <>
+    {<div
             className="coaching-card"
             onClick={() =>
               navigate("/online-dashboard/performance")
@@ -890,8 +1049,9 @@ export default function OnlineDashboard() {
 
             </div>
 
-          </div>
-
+          </div>}
+  </>
+)}
           {/* MONTHLY ASSESSMENT */}
 
           <div
