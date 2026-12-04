@@ -44,8 +44,8 @@ serve(async (req) => {
       service_type,
       start_date,
       expiry_date,
-      enable_diet_plan,
-      enable_assessments,
+      enable_workout_plan,
+      enable_performance,
     } = body;
 
     // Validate basic information
@@ -53,9 +53,6 @@ serve(async (req) => {
       throw new Error("Please provide all required client details.");
     }
 
-    if (type !== "online" && type !== "gym") {
-      throw new Error("Invalid member type.");
-    }
 
     // Validate online service type
     if (
@@ -109,9 +106,9 @@ serve(async (req) => {
           start_date: start_date || null,
           expiry_date: expiry_date || null,
 
-          // Optional features
-          enable_diet_plan: enable_diet_plan ?? true,
-          enable_assessments: enable_assessments ?? true,
+         // Optional features
+enable_workout_plan: enable_workout_plan ?? true,
+enable_performance: enable_performance ?? true,
         });
 
       if (error) throw error;

@@ -14,16 +14,12 @@ export default function AddOnlineClient() {
     goal: "",
     package_type: "",
 
-    // Service configuration
     service_type: "workout_plan_only",
-
-    // Membership dates
     start_date: "",
     expiry_date: "",
 
-    // Optional features
-    enable_diet_plan: true,
-    enable_assessments: true,
+    enable_workout_plan: true,
+    enable_performance: true,
   });
 
   const [saving, setSaving] = useState(false);
@@ -52,6 +48,11 @@ export default function AddOnlineClient() {
       return;
     }
 
+    if (!form.email.trim()) {
+      alert("Please enter the client's email address.");
+      return;
+    }
+
     if (form.start_date && form.expiry_date) {
       if (form.expiry_date < form.start_date) {
         alert("Expiry date cannot be earlier than start date.");
@@ -64,10 +65,25 @@ export default function AddOnlineClient() {
 
       const password = generatePassword();
 
+      const isPersonalCoaching =
+        form.service_type === "video_coaching";
+
       await addOnlineClient({
         ...form,
         password,
         type: "online",
+
+        start_date: form.start_date || null,
+        expiry_date: form.expiry_date || null,
+
+        // Personal coaching clients use Session Tracker only.
+        enable_workout_plan: isPersonalCoaching
+          ? false
+          : form.enable_workout_plan,
+
+        enable_performance: isPersonalCoaching
+          ? false
+          : form.enable_performance,
       });
 
       alert(
@@ -105,7 +121,7 @@ Password: ${password}`
       <div className="assessment-card">
         <h2>New Online Client</h2>
 
-        {/* CLIENT DETAILS */}
+        {/* CLIENT INFORMATION */}
         <h3>👤 Client Information</h3>
 
         <div className="form-group">
@@ -200,16 +216,16 @@ Password: ${password}`
               <strong>📹 Personal Coaching</strong>
               <p style={{ marginBottom: 0, opacity: 0.75 }}>
                 Live video coaching with Session Tracker.
-                Workout Plan and Performance sections will
-                not be displayed.
+                Workout Plan and Performance sections
+                will not be displayed.
               </p>
             </>
           ) : (
             <>
               <strong>💪 Workout Plan Only</strong>
               <p style={{ marginBottom: 0, opacity: 0.75 }}>
-                Self-guided training with Workout Plan and
-                Performance sections. No Session Tracker.
+                Self-guided training with Workout Plan
+                and Performance sections. No Session Tracker.
               </p>
             </>
           )}
@@ -217,7 +233,7 @@ Password: ${password}`
 
         <hr />
 
-        {/* MEMBERSHIP DATES */}
+        {/* COACHING DATES */}
         <h3>📅 Membership / Coaching Dates</h3>
 
         <div className="form-group">
@@ -241,60 +257,66 @@ Password: ${password}`
           />
         </div>
 
-        <hr />
+        {/* ADDITIONAL FEATURES */}
+        {!isPersonalCoaching && (
+          <>
+            <hr />
 
-        {/* OPTIONAL FEATURES */}
-        <h3>⚙️ Additional Features</h3>
+            <h3>⚙️ Additional Features</h3>
 
-        <p style={{ opacity: 0.7 }}>
-          Choose which additional features this client can access.
-        </p>
+            <p style={{ opacity: 0.7 }}>
+              Choose which features this client can access.
+            </p>
 
-        <div
-          style={{
-            display: "flex",
-            flexDirection: "column",
-            gap: "16px",
-            marginTop: "18px",
-            marginBottom: "25px",
-          }}
-        >
-          <label
-            style={{
-              display: "flex",
-              alignItems: "center",
-              gap: "12px",
-              cursor: "pointer",
-            }}
-          >
-            <input
-              type="checkbox"
-              name="enable_diet_plan"
-              checked={form.enable_diet_plan}
-              onChange={handleChange}
-              style={{ width: "18px", height: "18px" }}
-            />
-            <span>🥗 Enable Diet Plan</span>
-          </label>
+            <div
+              style={{
+                display: "flex",
+                flexDirection: "column",
+                gap: "16px",
+                marginTop: "18px",
+                marginBottom: "25px",
+              }}
+            >
+              <label
+                style={{
+                  display: "flex",
+                  alignItems: "center",
+                  gap: "12px",
+                  cursor: "pointer",
+                }}
+              >
+                <input
+                  type="checkbox"
+                  name="enable_workout_plan"
+                  checked={form.enable_workout_plan}
+                  onChange={handleChange}
+                  style={{ width: "18px", height: "18px" }}
+                />
 
-          <label
-            style={{
-              display: "flex",
-              alignItems: "center",
-              gap: "12px",
-              cursor: "pointer",
-            }}
-          >
-            <input
-              type="checkbox"
-              name="enable_assessments"
-              checked={form.enable_assessments}
-              onChange={handleChange}
-              style={{ width: "18px", height: "18px" }}
-            />
-            <span>📊 Enable Progress Assessments</span>
-          </label>
-        </div>
+                <span>💪 Enable Workout Plan</span>
+              </label>
+
+              <label
+                style={{
+                  display: "flex",
+                  alignItems: "center",
+                  gap: "12px",
+                  cursor: "pointer",
+                }}
+              >
+                <input
+                  type="checkbox"
+                  name="enable_performance"
+                  checked={form.enable_performance}
+                  onChange={handleChange}
+                  style={{ width: "18px", height: "18px" }}
+                />
+
+                <span>📊 Enable Performance</span>
+              </label>
+            </div>
+          </>
+        )}
 
         {/* SAVE */}
         <button
