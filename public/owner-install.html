@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+
+  <title>Install Body Engineering Owner</title>
+
+  <link rel="manifest" href="/owner.webmanifest" />
+  <link
+  rel="apple-touch-icon"
+  href="/owner-192x192.png"
+/>
+
+  <meta name="theme-color" content="#080808" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-title" content="BE Owner" />
+
+  <style>
+    body {
+      background: #080808;
+      color: white;
+      font-family: Arial, sans-serif;
+      text-align: center;
+      padding: 50px 20px;
+    }
+
+    h1 {
+      color: #ff4438;
+    }
+
+    a {
+      display: inline-block;
+      background: #ff4438;
+      color: white;
+      padding: 14px 24px;
+      border-radius: 10px;
+      text-decoration: none;
+      margin-top: 20px;
+    }
+  </style>
+</head>
+
+<body>
+  <h1>Body Engineering</h1>
+  <h2>Owner App Installation</h2>
+
+  <p>Install your dedicated Owner app on your device.</p>
+
+  <a href="/login">Open Owner Login</a>
+
+  <script>
+    if ("serviceWorker" in navigator) {
+      navigator.serviceWorker.register("/sw.js", {
+        scope: "/"
+      }).catch(error => {
+        console.error("Service worker registration failed:", error);
+      });
+    }
+  </script>
+</body>
+</html>
